@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Karaoke Anmeldung – Kurzwiese</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <h1>🎤 Karaoke Anmeldung</h1>
+    <p class="subtitle">BG/BRG/BORG Eisenstadt – Kurzwiese</p>
+  </header>
+
+  <main class="container">
+    <form id="register-form" class="card" novalidate>
+      <div class="form-group">
+        <label for="name">Dein Name <span class="required">*</span></label>
+        <input type="text" id="name" name="name" required maxlength="80" autocomplete="off">
+      </div>
+
+      <div class="form-group">
+        <label for="group">Gruppe (optional)</label>
+        <input type="text" id="group" name="group" maxlength="80" list="group-list" autocomplete="off">
+        <datalist id="group-list"></datalist>
+        <small>Leer lassen für einen Solo-Auftritt. Neue Gruppen werden automatisch erstellt.</small>
+      </div>
+
+      <div class="form-group">
+        <label for="file">Karaoke-Datei <span class="required">*</span></label>
+        <input type="file" id="file" name="file" accept=".mp3,.wav,audio/mpeg,audio/wav" required>
+        <small>MP3 oder WAV, max. 50 MB</small>
+      </div>
+
+      <button type="submit" id="submit-btn" class="btn-primary">Jetzt anmelden</button>
+
+      <div id="message" class="message" role="alert" hidden></div>
+    </form>
+  </main>
+
+  <footer class="footer">
+    <p>Bei Problemen wende dich an die Organisatoren.</p>
+  </footer>
+
+  <script type="module" src="js/register.js"></script>
+</body>
+</html>
