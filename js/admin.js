@@ -126,15 +126,18 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
 document.getElementById("refresh-btn").addEventListener("click", loadData);
 filterSelect.addEventListener("change", renderTable);
 
-// Auth-State beobachten
+// ⚠️ WICHTIG: Queries NIEMALS direkt im onAuthStateChange-Callback starten!
+// Immer via setTimeout(..., 0) aus dem Callback herausschieben,
+// sonst blockiert Supabase die Auth-Weitergabe → 401.
 supabase.auth.onAuthStateChange((_event, session) => {
-  if (session) showAdmin();
-  else showLogin();
+  setTimeout(() => {
+    if (session) {
+      showAdmin();
+    } else {
+      showLogin();
+    }
+  }, 0);
 });
 
-// Initialer Check
-(async () => {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) await showAdmin();
-  else showLogin();
-})();
+// KEIN manueller getSession()-Aufruf mehr nötig –
+// onAuthStateChange feuert automatisch INITIAL_SESSION beim Laden.
