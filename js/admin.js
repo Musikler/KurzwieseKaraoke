@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import JSZip from "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -10,6 +11,8 @@ const tbody = document.getElementById("participants-body");
 const filterSelect = document.getElementById("filter-group");
 const statParticipants = document.getElementById("stat-participants");
 const statGroups = document.getElementById("stat-groups");
+const downloadAllBtn = document.getElementById("download-all-btn");
+const zipProgress = document.getElementById("zip-progress");
 
 let allParticipants = [];
 
@@ -32,6 +35,24 @@ function formatDate(iso) {
       hour: "2-digit", minute: "2-digit"
     });
   } catch { return iso; }
+}
+
+function sanitizeFilename(name) {
+  return String(name || "")
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100);
+}
+
+function splitFilename(filename) {
+  const clean = filename || "datei.mp3";
+  const dotIdx = clean.lastIndexOf(".");
+  if (dotIdx <= 0) return { base: clean, ext: ".mp3" };
+  return {
+    base: clean.slice(0, dotIdx),
+    ext: clean.slice(dotIdx).toLowerCase()
+  };
 }
 
 async function showAdmin() {
@@ -111,16 +132,87 @@ function renderTable() {
   }).join("");
 }
 
+// ---- Alle Dateien als ZIP herunterladen ----
+downloadAllBtn.addEventListener("click", async () => {
+  const withFiles = allParticipants.filter(p => p.file_url);
+  if (withFiles.length === 0) {
+    zipProgress.textContent = "Keine Dateien zum Herunterladen vorhanden.";
+    zipProgress.className = "message info";
+    zipProgress.hidden = false;
+    return;
+  }
+
+  downloadAllBtn.disabled = true;
+  zipProgress.hidden = false;
+  zipProgress.className = "message info";
+  zipProgress.textContent = `⏳ Sammle ${withFiles.length} Dateien …`;
+
+  const zip = new JSZip();
+  const usedNames = new Set();
+  let successCount = 0;
+  let errorCount = 0;
+
+  for (let i = 0; i < withFiles.length; i++) {
+    const p = withFiles[i];
+    zipProgress.textContent = `⏳ Lade Datei ${i + 1} von ${withFiles.length}: ${p.name} …`;
+
+    try {
+      const res = await fetch(p.file_url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+
+      const groupName = p.group?.name || "Solo";
+      const { base, ext } = splitFilename(p.file_name || "audio.mp3");
+
+      // Dateiname: Gruppe_Teilnehmer_Originalname.ext
+      const baseName = sanitizeFilename(`${groupName}_${p.name}_${base}`);
+      let finalName = `${baseName}${ext}`;
+      let counter = 1;
+      while (usedNames.has(finalName.toLowerCase())) {
+        finalName = `${baseName}_${counter}${ext}`;
+        counter++;
+      }
+      usedNames.add(finalName.toLowerCase());
+
+      zip.file(finalName, blob);
+      successCount++;
+    } catch (err) {
+      console.error("Fehler bei", p.name, err);
+      errorCount++;
+    }
+  }
+
+  if (successCount === 0) {
+    zipProgress.textContent = "❌ Keine Dateien konnten geladen werden.";
+    zipProgress.className = "message error";
+    downloadAllBtn.disabled = false;
+    return;
+  }
+
+  zipProgress.textContent = `📦 Erstelle ZIP-Archiv (${successCount} Dateien) …`;
+  const zipBlob = await zip.generateAsync({ type: "blob" }, (meta) => {
+    zipProgress.textContent = `📦 Erstelle ZIP-Archiv … ${Math.round(meta.percent)} %`;
+  });
+
+  const url = URL.createObjectURL(zipBlob);
+  const a = document.createElement("a");
+  const now = new Date();
+  const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  a.href = url;
+  a.download = `Karaoke_Kurzwiese_${stamp}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+
+  zipProgress.textContent = errorCount > 0
+    ? `✅ ZIP heruntergeladen (${successCount} Dateien, ${errorCount} fehlgeschlagen).`
+    : `✅ ZIP mit ${successCount} Dateien heruntergeladen.`;
+  zipProgress.className = errorCount > 0 ? "message info" : "message success";
+  downloadAllBtn.disabled = false;
+});
+
 // ---- Auth ----
-
-// 1) Client nur EINMAL erstellen (Modul-Ebene, nicht in einer Funktion)
-//    -> Wenn du das schon oben in der Datei machst, ist es perfekt.
-//    -> Falls nicht: Diese Zeile sicherstellen, dass es nur eine Instanz gibt.
-// const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY); // (sollte oben stehen)
-
-// 2) NIEMALS getSession() innerhalb von onAuthStateChange aufrufen.
-//    Der session-Parameter ist bereits die aktuelle, frische Session.
-
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   loginMessage.hidden = true;
@@ -139,14 +231,9 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
 document.getElementById("refresh-btn").addEventListener("click", loadData);
 filterSelect.addEventListener("change", renderTable);
 
-// 3) onAuthStateChange NUR EINMAL registrieren (Modul-Ebene).
-//    KEINE asynchronen Aufrufe (getSession, getUser, loadData) im Callback!
-//    Die Datenabfrage wird aus dem Callback heraus verschoben.
+// WICHTIG: TOKEN_REFRESHED wird ignoriert (verhindert 429-Schleife).
 supabase.auth.onAuthStateChange((event, session) => {
-  // WICHTIG: Kein await, kein getSession(), kein loadData() hier drin!
-  // Nur synchroner Code, der den UI-Zustand setzt.
   if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
-    // Datenabfrage NACH dem Callback – mit setTimeout(..., 0)
     setTimeout(() => {
       if (session) showAdmin();
       else showLogin();
@@ -154,6 +241,4 @@ supabase.auth.onAuthStateChange((event, session) => {
   } else if (event === "SIGNED_OUT") {
     setTimeout(() => showLogin(), 0);
   }
-  // TOKEN_REFRESHED wird ignoriert – das ist der Schlüssel!
-  // Ein Token-Refresh soll KEINE neue Datenabfrage auslösen.
 });
