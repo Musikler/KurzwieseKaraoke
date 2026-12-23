@@ -20,19 +20,19 @@
   <main class="container">
     <form id="register-form" class="card" novalidate>
       <div class="form-group">
-        <label for="name">Dein Name <span class="required">*</span></label>
-        <input type="text" id="name" name="name" required maxlength="80" autocomplete="off" placeholder="Vor- und Nachname">
+        <label for="name">Dein Name und Klasse <span class="required">*</span></label>
+        <input type="text" id="name" name="name" required maxlength="80" autocomplete="off" placeholder="z.B. Max Müller 5B">
       </div>
 
       <div class="form-group">
-        <label for="group">Gruppe (optional)</label>
-        <input type="text" id="group" name="group" maxlength="80" list="group-list" autocomplete="off" placeholder="z. B. 8A oder Bandname">
+        <label for="group">Mitsingende</label>
+        <input type="text" id="group" name="group" maxlength="80" list="group-list" autocomplete="off" placeholder="z.B. Thomas Mustermann - Anna Schrutz">
         <datalist id="group-list"></datalist>
-        <small>Leer lassen für einen Solo-Auftritt. Neue Gruppen werden automatisch erstellt.</small>
+        <small>Leer lassen für einen Solo-Auftritt.</small>
       </div>
 
       <div class="form-group">
-        <label for="file">Karaoke-Datei <span class="required">*</span></label>
+        <label for="file">Audio-Datei <span class="required">*</span></label>
         <input type="file" id="file" name="file" accept=".mp3,.wav,audio/mpeg,audio/wav" required>
         <small>MP3 oder WAV, max. 50 MB</small>
       </div>
