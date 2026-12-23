@@ -8,11 +8,16 @@
 </head>
 <body>
   <header class="hero">
-    <h1>🔐 Admin-Bereich</h1>
-    <p class="subtitle">Karaoke Anmeldung – Kurzwiese</p>
+    <div class="hero-inner">
+      <img src="logo.png" alt="BG/BRG/BORG Eisenstadt Kurzwiese Logo" class="school-logo">
+      <div class="hero-text">
+        <span class="school-tag">BG / BRG / BORG Eisenstadt · Kurzwiese</span>
+        <h1>🔐 Admin-Bereich</h1>
+      </div>
+    </div>
   </header>
 
-  <main class="container">
+  <main class="container container-wide">
     <!-- Login -->
     <form id="login-form" class="card" hidden>
       <h2>Anmelden</h2>
@@ -36,10 +41,13 @@
           <span>🎭 <strong id="stat-groups">0</strong> Gruppen</span>
         </div>
         <div class="toolbar-actions">
+          <button id="download-all-btn" class="btn-accent">📦 Alle Dateien als ZIP</button>
           <button id="refresh-btn" class="btn-secondary">🔄 Aktualisieren</button>
           <button id="logout-btn" class="btn-secondary">Abmelden</button>
         </div>
       </div>
+
+      <div id="zip-progress" class="message info" hidden></div>
 
       <div class="form-group">
         <label for="filter-group">Nach Gruppe filtern</label>
@@ -63,6 +71,12 @@
       </div>
     </section>
   </main>
+
+  <footer class="footer">
+    <p class="disclaimer">
+      Diese Website ist nicht offiziell verlinkt von der BG/BRG/BORG Eisenstadt. Alle Daten bleiben auf dem Server und werden nur an Lehrkräfte weitergeleitet.
+    </p>
+  </footer>
 
   <script type="module" src="js/admin.js"></script>
 </body>
