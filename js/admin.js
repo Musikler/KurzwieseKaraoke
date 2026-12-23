@@ -113,6 +113,14 @@ function renderTable() {
 
 // ---- Auth ----
 
+// 1) Client nur EINMAL erstellen (Modul-Ebene, nicht in einer Funktion)
+//    -> Wenn du das schon oben in der Datei machst, ist es perfekt.
+//    -> Falls nicht: Diese Zeile sicherstellen, dass es nur eine Instanz gibt.
+// const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY); // (sollte oben stehen)
+
+// 2) NIEMALS getSession() innerhalb von onAuthStateChange aufrufen.
+//    Der session-Parameter ist bereits die aktuelle, frische Session.
+
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   loginMessage.hidden = true;
@@ -131,14 +139,21 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
 document.getElementById("refresh-btn").addEventListener("click", loadData);
 filterSelect.addEventListener("change", renderTable);
 
-// WICHTIG: Queries NICHT direkt im Callback starten (sonst 401 wegen blockierter Auth-Weitergabe).
-// Deshalb setTimeout(..., 0) – schiebt die Arbeit aus dem Callback heraus.
-supabase.auth.onAuthStateChange((_event, session) => {
-  setTimeout(() => {
-    if (session) {
-      showAdmin();
-    } else {
-      showLogin();
-    }
-  }, 0);
+// 3) onAuthStateChange NUR EINMAL registrieren (Modul-Ebene).
+//    KEINE asynchronen Aufrufe (getSession, getUser, loadData) im Callback!
+//    Die Datenabfrage wird aus dem Callback heraus verschoben.
+supabase.auth.onAuthStateChange((event, session) => {
+  // WICHTIG: Kein await, kein getSession(), kein loadData() hier drin!
+  // Nur synchroner Code, der den UI-Zustand setzt.
+  if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+    // Datenabfrage NACH dem Callback – mit setTimeout(..., 0)
+    setTimeout(() => {
+      if (session) showAdmin();
+      else showLogin();
+    }, 0);
+  } else if (event === "SIGNED_OUT") {
+    setTimeout(() => showLogin(), 0);
+  }
+  // TOKEN_REFRESHED wird ignoriert – das ist der Schlüssel!
+  // Ein Token-Refresh soll KEINE neue Datenabfrage auslösen.
 });
