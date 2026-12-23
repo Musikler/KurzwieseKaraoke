@@ -53,7 +53,6 @@ async function loadData() {
 
   if (error) {
     if (error.code === "PGRST301" || error.status === 401 || /jwt/i.test(error.message)) {
-      // Session abgelaufen → neu einloggen
       await supabase.auth.signOut();
       showLoginError("Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.");
       return;
@@ -62,7 +61,25 @@ async function loadData() {
     return;
   }
 
-  // ... Rest wie gehabt
+  allParticipants = data || [];
+  statParticipants.textContent = allParticipants.length;
+
+  const groupNames = new Set();
+  allParticipants.forEach(p => { if (p.group?.name) groupNames.add(p.group.name); });
+  statGroups.textContent = groupNames.size;
+
+  const currentFilter = filterSelect.value;
+  filterSelect.innerHTML = `<option value="">Alle anzeigen (${allParticipants.length})</option>`;
+  [...groupNames].sort().forEach(g => {
+    const opt = document.createElement("option");
+    opt.value = g;
+    opt.textContent = `🎭 ${g}`;
+    filterSelect.appendChild(opt);
+  });
+  filterSelect.value = currentFilter;
+
+  renderTable();
+}
 
 function renderTable() {
   const filter = filterSelect.value;
@@ -94,7 +111,8 @@ function renderTable() {
   }).join("");
 }
 
-// Auth
+// ---- Auth ----
+
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   loginMessage.hidden = true;
@@ -103,7 +121,7 @@ loginForm.addEventListener("submit", async (e) => {
   const password = document.getElementById("password").value;
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return showLoginError("Login fehlgeschlagen: " + error.message);
+  if (error) showLoginError("Login fehlgeschlagen: " + error.message);
 });
 
 document.getElementById("logout-btn").addEventListener("click", async () => {
@@ -113,9 +131,8 @@ document.getElementById("logout-btn").addEventListener("click", async () => {
 document.getElementById("refresh-btn").addEventListener("click", loadData);
 filterSelect.addEventListener("change", renderTable);
 
-// ⚠️ WICHTIG: Queries NIEMALS direkt im onAuthStateChange-Callback starten!
-// Immer via setTimeout(..., 0) aus dem Callback herausschieben,
-// sonst blockiert Supabase die Auth-Weitergabe → 401.
+// WICHTIG: Queries NICHT direkt im Callback starten (sonst 401 wegen blockierter Auth-Weitergabe).
+// Deshalb setTimeout(..., 0) – schiebt die Arbeit aus dem Callback heraus.
 supabase.auth.onAuthStateChange((_event, session) => {
   setTimeout(() => {
     if (session) {
@@ -125,6 +142,3 @@ supabase.auth.onAuthStateChange((_event, session) => {
     }
   }, 0);
 });
-
-// KEIN manueller getSession()-Aufruf mehr nötig –
-// onAuthStateChange feuert automatisch INITIAL_SESSION beim Laden.
